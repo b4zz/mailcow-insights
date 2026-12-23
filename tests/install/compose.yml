@@ -1,0 +1,31 @@
+# A stand-in for mailcow with made-up data, for run.sh. Never use it for anything else.
+name: mailcowdockerized
+x-s: &s {restart: "no"}
+services:
+  mysql-mailcow:
+    image: mariadb:10.11
+    environment: [MARIADB_ROOT_PASSWORD=r, MARIADB_DATABASE=mailcow, MARIADB_USER=mailcow, MARIADB_PASSWORD=dbpass]
+    volumes: [mysql-socket:/run/mysqld, ./schema.sql:/docker-entrypoint-initdb.d/a.sql:ro]
+  redis-mailcow:
+    image: redis:7.4.12-alpine
+    command: [redis-server, --requirepass, redispass]
+    ports: ["127.0.0.1:7654:6379"]
+  php-fpm-mailcow:
+    image: ghcr.io/mailcow/phpfpm:8.5.14-1
+    entrypoint: [php-fpm, -F, -y, /fpm.conf]
+    volumes: [./php-fpm.conf:/fpm.conf:ro, ./data/web:/web:ro, mysql-socket:/run/mysqld]
+  nginx-mailcow:
+    image: nginx:alpine
+    ports: ["127.0.0.1:8080:80"]
+    volumes: [./data/conf/nginx:/etc/nginx/conf.d:ro]
+  rspamd-mailcow:
+    image: python:3.14-alpine3.22
+    command: [python3, -u, /rspamd.py]
+    volumes: [./rspamd.py:/rspamd.py:ro, rspamd-vol-1:/s]
+  dovecot-mailcow: &stub
+    image: python:3.14-alpine3.22
+    command: [sh, -c, "while :; do echo 'imap-login: Login: user=<anna@one.example>, method=PLAIN, rip=203.0.113.5'; sleep 5; done"]
+    volumes: ["./doveadm:/usr/local/bin/doveadm:ro", "./doveadm:/usr/local/bin/postqueue:ro"]
+  postfix-mailcow: *stub
+  unbound-mailcow: *stub
+volumes: {mysql-socket: {}, rspamd-vol-1: {}}

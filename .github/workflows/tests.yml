@@ -1,0 +1,68 @@
+name: Tests
+on:
+  push: {branches: [main]}
+  pull_request:
+  workflow_dispatch:
+
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: {python: ["3.11", "3.13", "3.14"]}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "${{ matrix.python }}"}
+      - name: Tests
+        run: |
+          rc=0
+          for t in tests/test_*.py; do echo "== $t"; python3 "$t" || rc=1; done
+          exit $rc
+      - name: Translations are complete
+        run: python3 app/lang/check.py
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - name: Tests in the image that the app runs in, as Alpine's Python differs
+        run: |
+          image=$(sed -n 's/^ *image: \(python:[^ ]*\).*/\1/p' compose.yml | head -1); echo "$image"
+          docker run --rm -v "$PWD:/r:ro" -w /r "$image" sh -c 'apk add -q curl git openssl; rc=0; for t in tests/test_*.py; do echo "== $t"; python3 -B "$t" || rc=1; done; exit $rc'
+
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - name: PHP syntax
+        run: git ls-files -z '*.php' | xargs -0 -n1 docker run --rm -v "$PWD:/r:ro" -w /r php:8.4-cli-alpine php -l
+      - name: Shell scripts
+        run: git grep -lE '^#!/bin/(ba)?sh' | xargs shellcheck -S warning
+      - name: update.sh
+        run: sh tests/update.sh
+
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - name: Install next to a stand-in for mailcow, use it, and uninstall
+        run: sudo CI=true tests/install/run.sh
+      - name: What went wrong
+        if: failure()
+        run: |
+          for c in $(sudo docker ps -a --format '{{.Names}}'); do echo "== $c"; sudo docker logs --tail 40 "$c" 2>&1; done
+          sudo journalctl -u 'mailcow-insights-*' -n 150 --no-pager

@@ -1,0 +1,10 @@
+[Unit]
+Description=Look up new sender domains every night
+
+[Timer]
+OnCalendar=*-*-* 03:20
+RandomizedDelaySec=40min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

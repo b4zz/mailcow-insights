@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Insights · {{SITE}}</title>
+<link rel="icon" href="/insights/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/themer/colours.css">
+<link rel="stylesheet" href="/insights/static/app.css">
+<link rel="stylesheet" href="/insights/static/page.css">
+<script src="/insights/static/theme.js"></script>
+</head>
+<body class="app">
+<a class="skip" href="#main" id="skip">{{Skip to the page}}</a>
+<header class="nav top">
+  <a class="brand" href="/insights/">
+    <svg class="logo" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect class="tile" width="32" height="32" rx="7"/><rect x="7" y="17" width="4" height="8" rx="1.5"/><rect x="14" y="11" width="4" height="14" rx="1.5"/><rect x="21" y="7" width="4" height="18" rx="1.5" opacity=".85"/></svg>
+    <span>Insights</span>
+  </a>
+  <button class="find-btn" id="find-btn" type="button" hidden></button>
+  <nav class="links" id="menu" aria-label="{{Menu}}"></nav>
+  <div class="nav-foot">
+    <span class="who" id="who"></span>
+    <div class="lang" id="lang">
+      <button class="nav-btn" id="lang-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu"></button>
+      <div class="lang-menu" id="lang-menu" role="menu" hidden></div>
+    </div>
+    <button class="nav-btn" id="theme" type="button"></button>
+    <a class="nav-btn" id="back" href="/"></a>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <div class="loading">{{Loading…}}</div>
+</main>
+<footer class="foot"><span id="generated" role="status"></span></footer>
+
+<dialog class="side" id="side" aria-labelledby="side-title"></dialog>
+<dialog class="find" id="find"></dialog>
+<div class="lang-note" id="note" role="status" hidden></div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script src="/insights/static/lang.js" data-langs="{{LANGS}}" data-files="{{FILES}}"></script>
+<script src="/insights/static/ui.js"></script>
+<script src="/insights/static/preview.js"></script>
+<script src="/insights/static/qmanager.js"></script>
+<script src="/insights/static/storage.js"></script>
+<script src="/insights/static/senders.js"></script>
+<script src="/insights/static/app.js"></script>
+</body>
+</html>

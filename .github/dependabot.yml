@@ -1,0 +1,13 @@
+# Suggests newer versions, a week after they came out, as pull requests that the pipelines test.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    groups: {all: {patterns: ["*"]}}
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    groups: {all: {patterns: ["*"]}}

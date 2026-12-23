@@ -1,0 +1,56 @@
+# Three scanners that also work while the repository is private. CodeQL is in codeql.yml.
+# A finding stops the run. If it is a false alarm, say why in a comment at that line, with nosemgrep or nosec.
+name: Security
+on:
+  push: {branches: [main]}
+  pull_request:
+  schedule: [{cron: "17 5 * * 1"}]      # new rules find new things in old code
+  workflow_dispatch:
+
+permissions: {contents: read}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false, fetch-depth: 0}
+      - name: Gitleaks, in all commits
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/g.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/g.tgz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/g.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner
+
+  semgrep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.13"}
+      - name: Semgrep, for PHP, Python and JavaScript
+        run: |
+          pip install -q semgrep==1.190.0
+          semgrep scan --metrics=off --error --config p/python --config p/php --config p/javascript --config p/security-audit
+
+  bandit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: {python-version: "3.13"}
+      - name: Bandit, for Python
+        run: |
+          pip install -q bandit==1.9.4
+          bandit -q -r . -ll -iii

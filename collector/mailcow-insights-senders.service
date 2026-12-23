@@ -1,0 +1,25 @@
+[Unit]
+Description=Find out what kind of business new sender domains are, for the Clean up page
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/mailcow-insights/collector/sender_types.py
+Nice=15
+IOSchedulingClass=idle
+# It reads other people's websites (as nobody, see sender_lookup.py): no access to the rest of the server.
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
+ProtectSystem=strict
+ReadWritePaths=/opt/mailcow-insights/data
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+InaccessiblePaths=-/opt/mailcow-dockerized -/opt/mailcow-insights/secrets -/opt/mailcow-insights/.env -/run/docker.sock
+MemoryMax=600M
+TimeoutStartSec=2h

@@ -1,0 +1,32 @@
+[Unit]
+Description=Answer Clean up requests from Insights (move to Trash, empty Trash or Junk)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/mailcow-insights/collector/mailbox_actions.py
+
+# Root, because it uses Docker, but with no more of the system than it needs. Docker itself is as good as root, so this
+# guards against mistakes and against what a hostile email might do to a reader, not against somebody who is in already.
+ProtectSystem=strict
+ReadWritePaths=/opt/mailcow-insights/data /opt/mailcow-insights/state
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{{Quarantined message}} · {{SITE}}</title>
+<link rel="icon" href="/insights/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/themer/colours.css">
+<link rel="stylesheet" href="/insights/static/app.css">
+<script src="/insights/static/theme.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="/insights/">
+      <svg class="logo" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect class="tile" width="32" height="32" rx="7"/><rect x="7" y="17" width="4" height="8" rx="1.5"/><rect x="14" y="11" width="4" height="14" rx="1.5"/><rect x="21" y="7" width="4" height="18" rx="1.5" opacity=".85"/></svg>
+      <span>Insights</span>
+    </a>
+    <span class="spacer"></span>
+    <a class="back" id="backq" href="/insights/#view=spam&amp;tab=held">{{Back to held mail}}</a>
+  </div>
+</header>
+<main id="main" class="qmsg" aria-live="polite">
+  <div class="loading">{{Loading the message…}}</div>
+</main>
+<script src="/insights/static/lang.js" data-langs="{{LANGS}}" data-files="{{FILES}}"></script>
+<script src="/insights/static/preview.js"></script>
+<script src="/insights/static/message.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+use mailcow;
+create table domain(domain varchar(255), active int default 1, quota bigint default 100, maxquota bigint default 10);
+create table mailbox(username varchar(255), name varchar(255), domain varchar(255), quota bigint default 1000000, active int default 1, authsource varchar(20) default 'mailcow', attributes json, created datetime default now(), local_part varchar(255) default '', kind varchar(20) default '');
+create table quota2(username varchar(255), bytes bigint, messages bigint);
+create table filterconf(object varchar(255), `option` varchar(50), value varchar(50));
+create table sogo_user_profile(c_uid varchar(255), c_defaults text);
+create table tfa(username varchar(255), active int); create table fido2(username varchar(255), active int);
+create table user_acl(username varchar(255), pw_reset int);
+create table admin(username varchar(255), superadmin int, active int);
+create table domain_admins(username varchar(255), domain varchar(255), active int);
+create table quarantine(id int, rcpt varchar(255), sender varchar(255), subject varchar(255), score float, action varchar(20), created datetime default now(), qhash varchar(64), symbols text, qid varchar(30), msg longtext, notified int default 0, user varchar(255), ip varchar(50), domain varchar(255), fuzzy_hashes text);
+create table alias(address varchar(255), goto text, domain varchar(255), active int default 1);
+create table alias_domain(alias_domain varchar(255), target_domain varchar(255), active int default 1);
+create table app_passwd(mailbox varchar(255), active int); create table sasl_log(username varchar(255), datetime datetime, service varchar(20), app_password int, real_rip varchar(64));
+insert into domain(domain) values('one.example'),('two.example');
+insert into mailbox(username,name,domain,attributes) values('anna@one.example','Anna','one.example','{}'),('bo@two.example','Bo','two.example','{}');
+insert into admin values('admin',1,1),('boss',0,1); insert into domain_admins values('boss','one.example',1);
+insert into quarantine(id,rcpt,sender,subject,score,action,qhash,symbols) values(1,'anna@one.example','x@spam.example','Hello',12,'reject',repeat('a',64),'[]'),(2,'bo@two.example','y@spam.example','Other',12,'reject',repeat('b',64),'[]');

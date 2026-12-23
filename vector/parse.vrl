@@ -1,0 +1,57 @@
+# Shared by the live pipeline and the one-off Graylog import.
+msg = to_string(.message) ?? ""
+name = to_string(.container_name) ?? ""
+svc = parse_regex(name, r'^/?mailcowdockerized-(?P<v>.+)-mailcow-\d+$') ?? {}
+service = if svc.v != null { to_string(svc.v) } else { name }
+
+# Health checks and access lines that nginx already records.
+if service == "php-fpm" && match(msg, r'"(GET|HEAD|POST|PUT|DELETE|OPTIONS|PATCH) [^"]*" \d{3}\s*$') { abort }
+if service == "sogo" && contains(msg, "watchdog-mailcow") { abort }
+
+. = {"timestamp": .timestamp, "message": msg, "service": service}
+
+if service == "postfix" {
+  p = parse_regex(msg, r'^\w{3}\s+\d+ [\d:]+ \S+ (?P<program>postfix/[\w/-]+)\[\d+\]: (?P<rest>.*)$') ?? {}
+  rest = if p.rest != null { to_string(p.rest) } else { msg }
+  if p.program != null { .program = p.program }
+  q = parse_regex(rest, r'^(?P<v>[0-9A-Za-z]{8,}):') ?? {}
+  if q.v != null && q.v != "NOQUEUE" { .queue_id = q.v }
+  f = parse_regex(rest, r'\bfrom=<(?P<v>[^>]+)>') ?? {}
+  if f.v != null { .from = f.v }
+  t = parse_regex(rest, r'\bto=<(?P<v>[^>]+)>') ?? {}
+  if t.v != null { .to = t.v }
+  u = parse_regex(rest, r'\bsasl_username=(?P<v>[^\s,]+)') ?? {}
+  if u.v != null { .sasl_username = u.v }
+  s = parse_regex(rest, r'\bstatus=(?P<v>\w+)') ?? {}
+  if s.v != null {
+    .status = s.v
+  } else {
+    if contains(rest, "reject:") { .status = "rejected" }
+    c = parse_regex(rest, r'\[(?P<v>[0-9a-fA-F:.]+)\]') ?? {}
+    if c.v != null { .client_ip = c.v }
+  }
+} else if service == "dovecot" {
+  u = parse_regex(msg, r'\buser=<(?P<v>[^>]+)>') ?? {}
+  if u.v != null {
+    .user = u.v
+  } else {
+    m = parse_regex(msg, r'dovecot: \w+\((?P<v>[^)]+)\)') ?? {}
+    if m.v != null { .user = m.v }
+  }
+  r = parse_regex(msg, r'\brip=(?P<v>[0-9a-fA-F:.]+)') ?? {}
+  if r.v != null { .client_ip = r.v }
+} else if service == "rspamd" {
+  q = parse_regex(msg, r'\bqid: <(?P<v>[^>]+)>') ?? {}
+  if q.v != null { .queue_id = q.v }
+  i = parse_regex(msg, r'\bip: (?P<v>[0-9a-fA-F:.]+)') ?? {}
+  if i.v != null { .client_ip = i.v }
+  f = parse_regex(msg, r'\bfrom: <(?P<v>[^>]+)>') ?? {}
+  if f.v != null { .from = f.v }
+  a = parse_regex(msg, r'\(default: \w \((?P<action>[^)]+)\): \[(?P<score>-?[\d.]+)/') ?? {}
+  if a.action != null { .action = a.action; .score = a.score }
+} else if service == "netfilter" {
+  l = parse_regex(msg, r'^[\d-]+ [\d:]+ (?P<v>[A-Z]+):') ?? {}
+  if l.v != null { .level = l.v }
+  i = parse_regex(msg, r'\b(?P<v>(?:\d{1,3}\.){3}\d{1,3})\b') ?? {}
+  if i.v != null { .client_ip = i.v }
+}

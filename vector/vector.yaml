@@ -1,0 +1,49 @@
+data_dir: /var/lib/vector
+
+secret:
+  stores:
+    type: directory
+    path: /run/secrets
+    remove_trailing_whitespace: true
+
+sources:
+  docker:
+    type: docker_logs
+    docker_host: unix:///relay/docker.sock     # relay/relay.py: reads only
+    include_containers:
+      - mailcowdockerized-postfix-mailcow
+      - mailcowdockerized-postfix-tlspol-mailcow
+      - mailcowdockerized-dovecot-mailcow
+      - mailcowdockerized-rspamd-mailcow
+      - mailcowdockerized-netfilter-mailcow
+      - mailcowdockerized-nginx-mailcow
+      - mailcowdockerized-sogo-mailcow
+      - mailcowdockerized-php-fpm-mailcow
+      - mailcowdockerized-clamd-mailcow
+      - mailcowdockerized-acme-mailcow
+
+transforms:
+  parse:
+    type: remap
+    inputs: [docker]
+    drop_on_abort: true
+    file: /etc/vector/parse.vrl
+
+sinks:
+  victorialogs:
+    type: elasticsearch
+    inputs: [parse]
+    endpoints: ["http://127.0.0.1:9428/insert/elasticsearch/"]
+    mode: bulk
+    auth:
+      strategy: basic
+      user: insights
+      password: SECRET[stores.store_key]
+    api_version: v8
+    compression: gzip
+    healthcheck:
+      enabled: false
+    query:
+      _msg_field: message
+      _time_field: timestamp
+      _stream_fields: service

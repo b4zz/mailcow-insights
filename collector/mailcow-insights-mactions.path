@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for Clean up requests from Insights (move to Trash, empty Trash or Junk)
+
+[Path]
+PathChanged=/opt/mailcow-insights/data/insights/mactions
+
+[Install]
+WantedBy=paths.target

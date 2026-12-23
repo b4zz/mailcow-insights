@@ -1,0 +1,259 @@
+# mailcow-insights: the Insights app for mailcow and the log and metrics stack behind it.
+#
+# A compose project of its own: mailcow's update.sh and `docker compose` in
+# /opt/mailcow-dockerized never start, stop or rebuild anything here.
+#
+# Most of it uses host networking and binds to loopback, where every program on the server can reach it: the two stores ask
+# for the password in ./secrets/store_key. The Insights app and Grafana answer only on Unix sockets in ./run that mailcow's
+# nginx mounts.
+name: mailcow-insights
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "2"
+
+# Every container: nothing to write to but its own folders, and no rights beyond those of its user.
+x-closed: &closed
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+  logging: *logging
+
+x-python: &python
+  <<: *closed
+  image: python:3.14-alpine3.22
+  network_mode: host
+
+services:
+  # ------------------------------------------------------------ storage
+  victorialogs:
+    <<: *closed
+    image: victoriametrics/victoria-logs:v1.56.0     # goes with LOGS_PLUGIN in install.sh
+    container_name: mailcow-insights-victorialogs
+    network_mode: host
+    mem_limit: 768m
+    command:
+      - -storageDataPath=/data
+      - -httpListenAddr=127.0.0.1:9428
+      - -retentionPeriod=400d
+      - -httpAuth.username=insights
+      - -httpAuth.password=file:///run/secrets/store_key
+      # Protects mail from a full disk; far above the expected yearly size.
+      - -retention.maxDiskSpaceUsageBytes=10GiB
+    volumes:
+      - ./data/victorialogs:/data
+      - ./secrets/store_key:/run/secrets/store_key:ro
+
+  victoriametrics:
+    <<: *closed
+    image: victoriametrics/victoria-metrics:v1.158.0
+    container_name: mailcow-insights-victoriametrics
+    network_mode: host
+    mem_limit: 512m
+    command:
+      - -storageDataPath=/data
+      - -httpListenAddr=127.0.0.1:8428
+      - -retentionPeriod=400d
+      - -httpAuth.username=insights
+      - -httpAuth.password=file:///run/secrets/store_key
+      - -promscrape.config=/etc/victoriametrics/scrape.yml
+    volumes:
+      - ./data/victoriametrics:/data
+      - ./victoriametrics/scrape.yml:/etc/victoriametrics/scrape.yml:ro
+      - ./secrets/store_key:/run/secrets/store_key:ro
+
+  # ------------------------------------------------------------ collection
+  node-exporter:
+    <<: *closed
+    image: prom/node-exporter:v1.13.1
+    container_name: mailcow-insights-node-exporter
+    network_mode: host
+    pid: host
+    mem_limit: 64m
+    command:
+      - --web.listen-address=127.0.0.1:9100
+      - --path.rootfs=/host
+      - --collector.filesystem.fs-types-exclude=^(autofs|fuse.*|tmpfs|overlay|nsfs|proc|sysfs|cgroup2?|devtmpfs|devpts|mqueue|bpf|tracefs|debugfs|securityfs|pstore|configfs|fusectl|hugetlbfs|ramfs|rpc_pipefs)$$
+    volumes:
+      - /:/host:ro,rslave
+
+  # rspamd's figures for VictoriaMetrics, which cannot read a Unix socket. Passes on /metrics and nothing else.
+  rspamd-metrics:
+    <<: *python
+    container_name: mailcow-insights-rspamd-metrics
+    user: "0:0"
+    cap_add: [DAC_OVERRIDE]     # the folder of the socket belongs to rspamd's user
+    mem_limit: 48m
+    command: ["python3", "-I", "-B", "/app/relay.py", "rspamd"]
+    volumes:
+      - ./relay:/app:ro
+      - rspamd-vol:/rspamd:ro
+
+  # The only container with Docker's socket, which is as good as root. Lets Vector read logs and nothing else.
+  docker-relay:
+    <<: *python
+    container_name: mailcow-insights-docker-relay
+    user: "0:0"
+    network_mode: none
+    mem_limit: 64m
+    command: ["python3", "-I", "-B", "/app/relay.py", "docker"]
+    volumes:
+      - ./relay:/app:ro
+      - docker-relay:/relay
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  vector:
+    <<: *closed
+    image: timberio/vector:0.64.0-alpine
+    container_name: mailcow-insights-vector
+    network_mode: host
+    mem_limit: 192m
+    # Vector gives up when the relay's socket is not there yet.
+    entrypoint: ["/bin/sh", "-c", "until [ -S /relay/docker.sock ]; do sleep 1; done; exec /usr/local/bin/vector"]
+    depends_on:
+      - victorialogs
+      - docker-relay
+    volumes:
+      - docker-relay:/relay
+      - ./secrets/store_key:/run/secrets/store_key:ro
+      - ./vector:/etc/vector:ro
+      - ./data/vector:/var/lib/vector
+
+  # ------------------------------------------------------------ Grafana (/insights/grafana/)
+  # Behind mailcow's administrator login: nginx checks the session and names the user in X-WEBAUTH-USER. Grafana trusts
+  # that header, so it must never listen on a port; only nginx (gid 101) can open the socket.
+  grafana:
+    <<: *closed
+    image: grafana/grafana:13.4.0
+    container_name: mailcow-insights-grafana
+    network_mode: host
+    group_add: ["101"]
+    mem_limit: 1g
+    # A socket left behind by a crash would keep Grafana from starting.
+    entrypoint: ["/bin/sh", "-c", "rm -f /run/grafana/grafana.sock; exec /run.sh"]
+    depends_on:
+      - victorialogs
+      - victoriametrics
+    environment:
+      - GF_SERVER_PROTOCOL=socket
+      - GF_SERVER_SOCKET=/run/grafana/grafana.sock
+      - GF_SERVER_SOCKET_GID=101
+      - GF_SERVER_SOCKET_MODE=0660
+      - GF_SERVER_ROOT_URL=https://${MAILCOW_HOSTNAME:-localhost}/insights/grafana/
+      - GF_SERVER_SERVE_FROM_SUB_PATH=true
+      - GF_AUTH_PROXY_ENABLED=true
+      - GF_AUTH_PROXY_HEADER_NAME=X-WEBAUTH-USER
+      - GF_AUTH_PROXY_ENABLE_LOGIN_TOKEN=false
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+      - GF_AUTH_DISABLE_SIGNOUT_MENU=true
+      - GF_AUTH_BASIC_ENABLED=false
+      # Editors can use Explore and make dashboards of their own, but not change users, data sources or settings.
+      - GF_USERS_AUTO_ASSIGN_ORG_ROLE=Editor
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana-dashboards/mail-health.json
+      # Nothing leaves the server: no snapshots on grafana.net, no avatars from Gravatar.
+      - GF_SNAPSHOTS_EXTERNAL_ENABLED=false
+      - GF_SECURITY_DISABLE_GRAVATAR=true
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      # The only plugin in use, for VictoriaLogs, is put in data/grafana/plugins by install.sh.
+      - GF_PLUGINS_PREINSTALL_DISABLED=true
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./data/grafana:/var/lib/grafana
+      - ./run/grafana:/run/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
+      - ./secrets/store_key:/run/secrets/store_key:ro
+
+  # ------------------------------------------------------------ Insights (mailcow app)
+  # The web app behind mailcow's login. Reads logs and metrics on loopback, the fail2ban copy and
+  # mailcow export in ./state (read only), and keeps notification settings in ./data/insights.
+  app:
+    <<: *python
+    container_name: mailcow-insights-app
+    user: "101:101"
+    mem_limit: 160m
+    cpus: 1
+    depends_on:
+      - victorialogs
+      - victoriametrics
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - INSIGHTS_SOCKET=/run/insights/insights.sock
+      - INSIGHTS_KEY_FILE=/run/secrets/insights_key
+      - INSIGHTS_HOME_COUNTRY=${HOME_COUNTRY:?set HOME_COUNTRY in .env}
+      - INSIGHTS_BANS_FILE=/state/bans/bans.json
+      - INSIGHTS_STORE_KEY_FILE=/run/secrets/store_key
+      - INSIGHTS_DB=/data/insights.db
+    command: ["python3", "-I", "/app/server.py"]
+    volumes:
+      - ./app:/app:ro
+      - ./run:/run/insights
+      - ./secrets/insights_key:/run/secrets/insights_key:ro
+      - ./secrets/store_key:/run/secrets/store_key:ro
+      - ./state:/state:ro
+      - ./data/insights:/data
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
+
+  # Sends the optional quota, quarantine and statistics emails through mailcow's postfix on
+  # loopback. Same code and user as the app, no listening socket, no mailcow credentials.
+  notifier:
+    <<: *python
+    container_name: mailcow-insights-notifier
+    user: "101:101"
+    mem_limit: 128m
+    cpus: 0.5
+    depends_on:
+      - app
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - INSIGHTS_HOME_COUNTRY=${HOME_COUNTRY:?set HOME_COUNTRY in .env}
+      - INSIGHTS_BANS_FILE=/state/bans/bans.json
+      - INSIGHTS_STORE_KEY_FILE=/run/secrets/store_key
+      - INSIGHTS_DB=/data/insights.db
+      - INSIGHTS_SMTP_HOST=127.0.0.1
+      - INSIGHTS_SMTP_PORT=25
+    command: ["python3", "-I", "/app/notifier.py"]
+    volumes:
+      - ./app:/app:ro
+      - ./state:/state:ro
+      - ./data/insights:/data
+      - ./secrets/store_key:/run/secrets/store_key:ro
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
+
+  # Copies mailcow's fail2ban state (read only) from redis to ./state/bans/bans.json.
+  # Kept apart so the web-facing app never holds the redis password.
+  bans:
+    <<: *python
+    container_name: mailcow-insights-bans
+    user: "102:102"
+    mem_limit: 32m
+    cpus: 0.2
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - PYTHONUNBUFFERED=1
+      - REDIS_HOST=127.0.0.1
+      - REDIS_PORT=7654
+    command: ["python3", "-I", "/app/bans.py"]
+    volumes:
+      - ./bans:/app:ro
+      - ./state/bans:/state
+      - ./secrets/redis_pass:/run/secrets/redis_pass:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+
+volumes:
+  docker-relay:
+  rspamd-vol:
+    external: true
+    name: mailcowdockerized_rspamd-vol-1

@@ -1,0 +1,249 @@
+# Insights (/opt/mailcow-insights). Included by mailcow's nginx inside each server block.
+# Removing this file and reloading nginx disables Insights completely.
+
+location = /insights {
+    return 301 /insights/;
+}
+
+location ^~ /insights/ {
+    auth_request /_insights_auth;
+    auth_request_set $insights_user    $upstream_http_x_insights_user;
+    auth_request_set $insights_role    $upstream_http_x_insights_role;
+    auth_request_set $insights_domains $upstream_http_x_insights_domains;
+    auth_request_set $insights_lang    $upstream_http_x_insights_lang;
+    error_page 401 = /_insights_signin;
+    error_page 403 = /_insights_signin_as;
+
+    proxy_pass http://unix:/run/insights/insights.sock;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $http_host;
+    # Identity comes only from the auth check; these replace anything the client sent.
+    proxy_set_header X-Insights-User    $insights_user;
+    proxy_set_header X-Insights-Role    $insights_role;
+    proxy_set_header X-Insights-Domains $insights_domains;
+    proxy_set_header X-Insights-Lang    $insights_lang;
+    proxy_set_header X-Insights-Key     "__INSIGHTS_KEY__";
+    # The app never needs the mailcow session cookie.
+    proxy_set_header Cookie "";
+    proxy_read_timeout 120s;
+    error_page 502 503 504 = /_insights_down;
+}
+
+# Grafana, for mailcow administrators only. It listens on a Unix socket and signs in whoever X-WEBAUTH-USER names, so
+# that header comes only from the auth check. Without it (nobody signed in, no administrator) Grafana refuses too.
+location = /insights/grafana {
+    return 301 /insights/grafana/;
+}
+
+location ^~ /insights/grafana/ {
+    auth_request /_insights_auth_admin;
+    auth_request_set $insights_grafana $upstream_http_x_insights_grafana;
+    error_page 401 = /_insights_grafana_signin;
+    error_page 403 = /_insights_grafana_signin;
+
+    # Grafana's API answers its own pages only: a link or script on another site must not use an administrator's session.
+    set $insights_from $http_sec_fetch_site;
+    if ($uri ~ ^/insights/grafana/apis?/) {
+        set $insights_from "$insights_from api";
+    }
+    if ($insights_from ~ "^(cross|same)-site api$") {
+        return 403;
+    }
+
+    # WebSocket, for following logs live.
+    set $insights_connection "";
+    if ($http_upgrade) {
+        set $insights_connection "upgrade";
+    }
+
+    proxy_pass http://unix:/run/insights/grafana/grafana.sock;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $insights_connection;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-WEBAUTH-USER $insights_grafana;
+    # Grafana never needs the mailcow session cookie, and takes no other kind of sign-in.
+    proxy_set_header Cookie "";
+    proxy_set_header Authorization "";
+    proxy_read_timeout 120s;
+    error_page 502 503 504 = /_insights_down;
+}
+
+# Quarantine links from Insights emails: work without a mailcow session, like mailcow's own release/delete links.
+# The app checks the signed token in the path and only serves the quarantine manager here; no identity is passed on.
+location ^~ /insights/q/ {
+    # The address is the key, so it does not belong in a log.
+    access_log off;
+    proxy_pass http://unix:/run/insights/insights.sock;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Insights-User    "";
+    proxy_set_header X-Insights-Role    "";
+    proxy_set_header X-Insights-Domains "";
+    proxy_set_header X-Insights-Lang    "";
+    proxy_set_header X-Insights-Key     "__INSIGHTS_KEY__";
+    proxy_set_header Cookie "";
+    proxy_read_timeout 120s;
+    error_page 502 503 504 = /_insights_down;
+}
+
+# Stylesheet, script and icon only; they hold no data, and the sign-in page needs them.
+location ^~ /insights/static/ {
+    proxy_pass http://unix:/run/insights/insights.sock;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Insights-Key "__INSIGHTS_KEY__";
+    proxy_set_header Cookie "";
+    error_page 502 503 504 = /_insights_down;
+}
+
+location = /_insights_auth {
+    internal;
+    include /etc/nginx/fastcgi_params;
+    fastcgi_pass php-fpm-mailcow:9002;
+    fastcgi_param SCRIPT_FILENAME /insights/auth.php;
+    fastcgi_param DOCUMENT_ROOT   /web;
+    fastcgi_param REQUEST_METHOD  GET;
+    fastcgi_param CONTENT_LENGTH  "";
+    fastcgi_param CONTENT_TYPE    "";
+    fastcgi_param QUERY_STRING    "";
+    fastcgi_param HTTP_X_API_KEY  "";
+    fastcgi_param HTTPS           on;
+    fastcgi_pass_request_body off;
+}
+
+# The same check, but only administrators pass (403 for everyone else).
+location = /_insights_auth_admin {
+    internal;
+    include /etc/nginx/fastcgi_params;
+    fastcgi_pass php-fpm-mailcow:9002;
+    fastcgi_param SCRIPT_FILENAME /insights/auth.php;
+    fastcgi_param DOCUMENT_ROOT   /web;
+    fastcgi_param REQUEST_METHOD  GET;
+    fastcgi_param CONTENT_LENGTH  "";
+    fastcgi_param CONTENT_TYPE    "";
+    fastcgi_param QUERY_STRING    "";
+    fastcgi_param HTTP_X_API_KEY  "";
+    fastcgi_param INSIGHTS_ONLY   admin;
+    fastcgi_param HTTPS           on;
+    fastcgi_pass_request_body off;
+}
+
+location = /_insights_signin {
+    internal;
+    proxy_pass http://unix:/run/insights/insights.sock:/insights/signin;
+    proxy_set_header X-Insights-Key "__INSIGHTS_KEY__";
+    proxy_set_header Cookie "";
+    error_page 502 503 504 = /_insights_down;
+}
+
+# mailcow's "log in as" does not open Insights.
+location = /_insights_signin_as {
+    internal;
+    proxy_pass http://unix:/run/insights/insights.sock:/insights/signin/as;
+    proxy_set_header X-Insights-Key "__INSIGHTS_KEY__";
+    proxy_set_header Cookie "";
+    error_page 502 503 504 = /_insights_down;
+}
+
+location = /_insights_grafana_signin {
+    internal;
+    proxy_pass http://unix:/run/insights/insights.sock:/insights/signin/grafana;
+    proxy_set_header X-Insights-Key "__INSIGHTS_KEY__";
+    proxy_set_header Cookie "";
+    error_page 502 503 504 = /_insights_down;
+}
+
+location = /_insights_down {
+    internal;
+    default_type text/html;
+    add_header Cache-Control no-store always;
+    return 503 '<!doctype html><meta charset="utf-8"><title>Insights</title><body style="font-family:system-ui,sans-serif;padding:3rem;color:#333"><h1 style="font-weight:600">Insights is not running</h1><p>The mail server itself is unaffected. <a href="/">Back to __MAIL_HOSTNAME__</a></p>';
+}
+
+# An Insights button in SOGo's top bar, next to mailcow's wrench. SOGo loads mailcow's custom-sogo.js on every page;
+# this serves that file unchanged and appends the short script below (an exact match wins over mailcow's
+# WebServerResources location). The script is inline here, so it never depends on the app running.
+location = /SOGo.woa/WebServerResources/js/custom-sogo.js {
+    alias /usr/local/lib/GNUstep/SOGo/WebServerResources/js/custom-sogo.js;
+    add_after_body /_insights_sogo_link;
+    addition_types application/javascript;
+    etag off;
+    if_modified_since off;
+    add_header Cache-Control no-cache always;
+}
+
+location = /_insights_sogo_link {
+    internal;
+    default_type application/javascript;
+    return 200 '
+// Insights button next to the mailcow settings wrench (added by mailcow-insights)
+(function () {
+  // The Insights logo (a square with three bars), drawn in the colour of the wrench rather than its own blue.
+  function logo(size) {
+    var ns = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+    svg.setAttribute("viewBox", "-3.5 -3.5 39 39");
+    svg.setAttribute("width", size);
+    svg.setAttribute("height", size);
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.display = "block";
+    path.setAttribute("fill", "currentColor");
+    path.setAttribute("fill-rule", "evenodd");
+    path.setAttribute("d", "M7 0h18a7 7 0 0 1 7 7v18a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7V7a7 7 0 0 1 7-7zM8.5 17h1a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5v-5a1.5 1.5 0 0 1 1.5-1.5zM15.5 11h1a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5v-11a1.5 1.5 0 0 1 1.5-1.5zM22.5 7h1a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5v-15a1.5 1.5 0 0 1 1.5-1.5z");
+    svg.appendChild(path);
+    return svg;
+  }
+  function add() {
+    if (document.getElementById("insights-link")) return;
+    var icons = document.getElementsByTagName("md-icon");
+    for (var i = 0; i < icons.length; i++) {
+      var wrench = icons[i].closest("a");
+      if (icons[i].textContent.trim() !== "build" || !wrench || wrench.getAttribute("href") !== "/user") continue;
+      var a = document.createElement("a");
+      a.id = "insights-link";
+      a.href = "/insights/";
+      a.className = wrench.className + " hide-xs";
+      a.title = "Insights";
+      a.setAttribute("aria-label", "Insights");
+      var svg = logo(parseFloat(getComputedStyle(icons[i]).fontSize) || 24);
+      svg.style.margin = "auto";
+      a.appendChild(svg);
+      wrench.parentNode.insertBefore(a, wrench.nextSibling);
+      return;
+    }
+  }
+  // A phone has no room for one more button in the top bar: the page became wider than the screen. There the link is in
+  // the side menu instead, in a row that the add-ons share. hide-xs and hide-gt-xs are the classes of SOGo (600 px).
+  function menu() {
+    var bar = document.querySelector("md-sidenav > md-toolbar");
+    if (!bar || document.getElementById("insights-menu")) return;
+    var row = document.getElementById("addon-links");
+    if (!row) {
+      row = document.createElement("nav");
+      row.id = "addon-links";
+      row.className = "hide-gt-xs";
+      row.style.cssText = "flex:none;padding:4px 0";
+      bar.parentNode.insertBefore(row, bar.nextSibling);
+    }
+    var a = document.createElement("a");
+    a.id = "insights-menu";
+    a.href = "/insights/";
+    a.style.cssText = "display:flex;align-items:center;gap:16px;min-height:48px;padding:0 16px;color:inherit;text-decoration:none";
+    var svg = logo(24);
+    svg.style.flex = "none";
+    a.appendChild(svg);
+    a.appendChild(document.createTextNode("Insights"));
+    row.appendChild(a);
+  }
+  function both() { add(); menu(); }
+  function start() {
+    both();
+    new MutationObserver(both).observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+';
+}

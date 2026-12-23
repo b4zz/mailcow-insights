@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Insights · {{sign in}}</title>
+<link rel="icon" href="/insights/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/themer/colours.css">
+<link rel="stylesheet" href="/insights/static/app.css">
+<script src="/insights/static/theme.js"></script>
+</head>
+<body class="signin">
+<main class="signin-card">
+  <svg class="logo" viewBox="0 0 32 32" width="44" height="44" aria-hidden="true"><rect class="tile" width="32" height="32" rx="7"/><rect x="7" y="17" width="4" height="8" rx="1.5"/><rect x="14" y="11" width="4" height="14" rx="1.5"/><rect x="21" y="7" width="4" height="18" rx="1.5" opacity=".85"/></svg>
+  <h1>Insights</h1>
+  <p>{{Sign in to {site} first, then open Insights again from the Apps menu.}}</p>
+  <p id="kept" hidden>{{It then goes straight to the page your link points to.}}</p>
+  <div class="signin-links">
+    <a class="btn primary" href="/">{{Mailbox sign-in}}</a>
+    <a class="btn" href="/domainadmin">{{Domain admin}}</a>
+    <a class="btn" href="/admin">{{Administrator}}</a>
+  </div>
+</main>
+<script src="/insights/static/signin.js"></script>
+</body>
+</html>

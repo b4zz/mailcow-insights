@@ -1,0 +1,10 @@
+[Unit]
+Description=Export mailcow data for Insights every minute (instant quarantine notices)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

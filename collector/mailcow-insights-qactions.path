@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for quarantine requests from Insights (show message, learn as spam)
+
+[Path]
+PathChanged=/opt/mailcow-insights/data/insights/qactions
+
+[Install]
+WantedBy=paths.target

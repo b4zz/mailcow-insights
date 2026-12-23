@@ -1,0 +1,2 @@
+<?php
+$MAILCOW_GIT_VERSION="2026-11";
