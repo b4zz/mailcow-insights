@@ -50,8 +50,8 @@ def own_ips():
 
 OWN_IPS = set()
 MAX_XML_BYTES = 20 * 1024 * 1024
-# VictoriaLogs retention, less a margin; older rows would be dropped on arrival.
-MAX_AGE_DAYS = 395
+# As long as VictoriaLogs keeps rows, less a margin; older ones would be dropped on arrival.
+MAX_AGE_DAYS = int(os.environ.get("KEEP_DAYS") or 400) - 5
 BATCH = 200
 
 

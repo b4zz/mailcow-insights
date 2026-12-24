@@ -299,7 +299,7 @@
 "If so, change that mailbox's password and delete its messages from the queue.": "Wenn ja, ändern Sie das Passwort dieses Postfachs und löschen Sie seine Nachrichten aus der Warteschlange.",
 "If you see a country or network you do not recognise, change your password and app passwords.": "Wenn Sie ein Land oder Netzwerk nicht kennen, ändern Sie Ihr Passwort und Ihre App-Passwörter.",
 "In order": "In Ordnung",
-"In the last 400 days.": "In den letzten 400 Tagen.",
+"In the last {n} days.": "In den letzten {n} Tagen.",
 "In {audience}. A full mailbox refuses new mail, and senders get it back as undeliverable.": "In {audience}. Ein volles Postfach lehnt neue E-Mails ab, die Absender bekommen sie als unzustellbar zurück.",
 "Inbox": "Posteingang",
 "Incoming connections encrypted": "Verschlüsselte eingehende Verbindungen",

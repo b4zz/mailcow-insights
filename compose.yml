@@ -39,11 +39,11 @@ services:
     command:
       - -storageDataPath=/data
       - -httpListenAddr=127.0.0.1:9428
-      - -retentionPeriod=400d
+      - -retentionPeriod=${KEEP_DAYS:-400}d
       - -httpAuth.username=insights
       - -httpAuth.password=file:///run/secrets/store_key
-      # Protects mail from a full disk; far above the expected yearly size.
-      - -retention.maxDiskSpaceUsageBytes=10GiB
+      # Protects mail from a full disk: the oldest logs go first when they take more than this.
+      - -retention.maxDiskSpaceUsageBytes=${KEEP_LOGS_GB:-10}GiB
     volumes:
       - ./data/victorialogs:/data
       - ./secrets/store_key:/run/secrets/store_key:ro
@@ -57,7 +57,7 @@ services:
     command:
       - -storageDataPath=/data
       - -httpListenAddr=127.0.0.1:8428
-      - -retentionPeriod=400d
+      - -retentionPeriod=${KEEP_DAYS:-400}d
       - -httpAuth.username=insights
       - -httpAuth.password=file:///run/secrets/store_key
       - -promscrape.config=/etc/victoriametrics/scrape.yml
@@ -189,6 +189,7 @@ services:
       - INSIGHTS_KEY_FILE=/run/secrets/insights_key
       - INSIGHTS_HOME_COUNTRY=${HOME_COUNTRY:?set HOME_COUNTRY in .env}
       - INSIGHTS_BANS_FILE=/state/bans/bans.json
+      - INSIGHTS_KEEP_DAYS=${KEEP_DAYS:-400}
       - INSIGHTS_STORE_KEY_FILE=/run/secrets/store_key
       - INSIGHTS_DB=/data/insights.db
     command: ["python3", "-I", "/app/server.py"]
@@ -216,6 +217,7 @@ services:
       - PYTHONUNBUFFERED=1
       - INSIGHTS_HOME_COUNTRY=${HOME_COUNTRY:?set HOME_COUNTRY in .env}
       - INSIGHTS_BANS_FILE=/state/bans/bans.json
+      - INSIGHTS_KEEP_DAYS=${KEEP_DAYS:-400}
       - INSIGHTS_STORE_KEY_FILE=/run/secrets/store_key
       - INSIGHTS_DB=/data/insights.db
       - INSIGHTS_SMTP_HOST=127.0.0.1

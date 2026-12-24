@@ -54,6 +54,7 @@ STORE_LOGIN = {"Authorization": "Basic " + base64.b64encode(f"insights:{STORE_KE
 STORE = None  # notification settings; opened in main(), the notifier opens its own
 HOME_COUNTRY = os.environ.get("INSIGHTS_HOME_COUNTRY", "").strip().upper()
 BANS_FILE = os.environ.get("INSIGHTS_BANS_FILE", "/state/bans/bans.json")
+KEEP_DAYS = int(os.environ.get("INSIGHTS_KEEP_DAYS") or 400)     # how long the logs are kept
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 CACHE_SECONDS = 60
 _cache_lock = threading.Lock()
@@ -1377,11 +1378,11 @@ def no_reports(s, b):
     """Says how to get DMARC reports when none ever came; True if so."""
     base = L("service:dmarc", s.domain_field("domain"))
     now = time.time()
-    if not logs_value(Span(now - 400 * 86400, now), base + " | stats sum(n) v"):
+    if not logs_value(Span(now - KEEP_DAYS * 86400, now), base + " | stats sum(n) v"):
         b.section(tr("Mail sent in your name (DMARC reports)"),
                   tr("No DMARC reports have arrived yet. Large providers send a daily report about all mail using your "
                      "domains to the address in each domain's DMARC record (rua=). {point}", point=tr("Point rua= at a mailbox on this server and set DMARC_MAILBOX in mailcow-insights' .env to that " "mailbox; reports then appear here within a day.") if s.everything else tr("Ask your administrator to set this up; reports then appear here within a day.")))
-        b.add("full", lambda: {"type": "stats", "items": [stat(tr("Reports received"), 0, None, tr("In the last 400 days."))]})
+        b.add("full", lambda: {"type": "stats", "items": [stat(tr("Reports received"), 0, None, tr("In the last {n} days.", n=KEEP_DAYS))]})
         return True
     return False
 

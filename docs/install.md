@@ -16,8 +16,8 @@
 - Linux with systemd, Docker with the compose plugin, `python3` and `curl` (developed on Debian 13 with Python 3.13)
 - Root access on the mail server
 - Internet access while installing and updating, for the container images and Grafana's plugin for VictoriaLogs (from grafana.com)
-- About 1.5 GB of free memory (the limits of all containers add up to about 3 GB) and a few GB of disk. Logs are kept for 400 days and
-  take 10 GB at most
+- About 1.5 GB of free memory (the limits of all containers add up to about 3 GB) and a few GB of disk. [You choose](#how-long-logs-are-kept) how
+  long logs are kept and how much space they may take
 
 ## Install
 
@@ -43,6 +43,8 @@ Settings in `.env` need `./install.sh` afterwards:
 | Setting | |
 |---|---|
 | `HOME_COUNTRY` | Required. Two-letter code of the country your users normally sign in from. Sign-ins from elsewhere are shown as "from abroad". |
+| `KEEP_DAYS` | How many days of logs and measurements to keep, 400 if you change nothing. See [below](#how-long-logs-are-kept). |
+| `KEEP_LOGS_GB` | The most disk space the logs may take, in GB. 10 if you change nothing. |
 | `DMARC_MAILBOX` | Optional. The mailbox that gets your domains' DMARC reports (`rua=`). Fills **Who sends as you** and **Why mail fails** under Domains. |
 | `DMARC_OWN_IPS` | Optional. Extra addresses that count as this server in DMARC reports. |
 | `GRAFANA_ADMIN_PASSWORD` | Password of Grafana's built-in `admin`, made by the first `install.sh`. It cannot be used to sign in: Grafana takes mailcow's administrator login. |
@@ -53,6 +55,17 @@ mailcow's own quota warnings and quarantine notices keep working. If you use tho
 quarantine notification per mailbox (never), and quota warnings with a Dovecot `service quota-warning` override.
 
 With mailcow-themer installed, the pages take the colours of mailcow's theme. Otherwise they look as in the pictures here.
+
+### How long logs are kept
+
+Choose what suits you: a month because of your privacy rules, a year to compare seasons, or several years. Set `KEEP_DAYS` in `.env` to a number of days
+from 7 to 3650 and run `./install.sh`.
+
+- **A lower number deletes older logs and measurements for good.** A higher one keeps more from now on, but does not bring anything back.
+- **`KEEP_LOGS_GB` goes first.** When the logs reach it, the oldest are deleted, so that they never fill the disk that mail needs. Raise it too if you keep
+  logs for years on a busy server. `du -sh data/victorialogs` shows what they take now.
+- Graphs over a longer period than you keep show what there is.
+- The daily sizes behind the storage graphs, which hold no logs, are always kept for 400 days.
 
 ## Update
 

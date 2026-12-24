@@ -64,6 +64,17 @@ done
 is "$(docker ps -q | xargs docker inspect -f '{{.Name}} {{range .Mounts}}{{.Source}} {{end}}' | grep docker.sock | cut -d' ' -f1)" /mailcow-insights-docker-relay "who has Docker's socket"
 ./install.sh >/dev/null; echo "ok      install.sh again"
 
+echo "--- how long logs are kept"
+args() { docker inspect -f '{{.Args}}' "mailcow-insights-$1"; }
+has "$(args victorialogs)" "-retentionPeriod=400d" "logs, as long as before"
+sed -i 's/^KEEP_DAYS=.*/KEEP_DAYS=nine/' .env
+is "$(./install.sh >/dev/null 2>&1 && echo yes || echo no)" no "install.sh takes a word for a number"
+sed -i -e 's/^KEEP_DAYS=.*/KEEP_DAYS=30/' -e 's/^KEEP_LOGS_GB=.*/KEEP_LOGS_GB=3/' .env; ./install.sh >/dev/null
+has "$(args victorialogs)" "-retentionPeriod=30d" "logs for 30 days"
+has "$(args victorialogs)" "-retention.maxDiskSpaceUsageBytes=3GiB" "logs up to 3 GB"
+has "$(args victoriametrics)" "-retentionPeriod=30d" "measurements for 30 days"
+waits test "$(docker inspect -f '{{.State.Running}}' mailcow-insights-victorialogs)" = true
+
 if [ $BAD = 1 ]; then      # what went wrong, while the containers are still here
   for c in $(docker ps -a --format '{{.Names}}' | grep '^mailcow-insights-'); do echo "== $c"; docker logs --tail 40 "$c" 2>&1; done
 fi
