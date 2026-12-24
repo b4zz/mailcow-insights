@@ -98,11 +98,11 @@ def write(data):
     tmp = OUT + ".tmp"
     with open(tmp, "w") as f:
         json.dump(data, f)
-    os.chmod(tmp, 0o644)
     os.replace(tmp, OUT)
 
 
 def main():
+    os.umask(0o027)     # for the app, which shares this container's group, and nobody else
     r = None
     while True:
         try:

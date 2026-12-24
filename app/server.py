@@ -2227,7 +2227,10 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def static(self, name, status=200):
-        path = os.path.join(STATIC, name)
+        # Looked up among the files that exist, so a name from the address never becomes a path.
+        path = {x: os.path.join(STATIC, x) for x in os.listdir(STATIC)}.get(name)
+        if not path:
+            return self.send(404, {"error": "not found"})
         with open(path, "rb") as f:
             body = f.read()
         if name.endswith(".html"):
@@ -2276,7 +2279,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.static("signin-grafana.html", 403)
         if path.startswith("/insights/static/"):
             name = path[len("/insights/static/"):]
-            if not re.fullmatch(r"[a-z0-9-]+\.(js|css|svg|json)", name):
+            if not name.endswith((".js", ".css", ".svg", ".json")):
                 return self.send(404, {"error": "not found"})
             return self.static(name)
 
@@ -2686,10 +2689,18 @@ def senders_state():
     return {"updated": d.get("updated", 0), "types": {k: tr(v) for k, v in d.get("types", {}).items()}, "domains": rows, "now": int(time.time())}
 
 
+def is_domain(name):
+    """At least two labels of a-z, 0-9 and -, the last one of letters only."""
+    labels = name.split(".")
+    return (4 <= len(name) <= 253 and len(labels) > 1 and set(name) <= set("abcdefghijklmnopqrstuvwxyz0123456789-.")
+            and all(1 <= len(x) <= 63 and x[0] != "-" and x[-1] != "-" for x in labels)
+            and len(labels[-1]) > 1 and labels[-1].isalpha())
+
+
 def choose_sender(scope, body):
     """An administrator's own type for a domain; an empty type hands it back to the automatic answer."""
     domain, kind = str(body.get("domain") or "").strip().lower(), body.get("type")
-    if not re.fullmatch(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", domain):
+    if not is_domain(domain):
         raise ValueError(tr("That is not a domain name."))
     if not isinstance(kind, str) or kind and kind not in read_json(SENDERS).get("types", {}):
         raise ValueError(tr("Unknown type."))

@@ -89,7 +89,7 @@ chmod -R u+rwX,go+rX,go-w app bans collector grafana mailcow relay vector victor
 folder() { python3 -I -B collector/safe_files.py folder "$BASE/$1" "$2" "$3" "$4"; }
 mkdir -p data data/collector data/victorialogs data/victoriametrics data/vector data/grafana
 folder state 0 0 755
-folder state/bans $UID_BANS $UID_BANS 755
+folder state/bans $UID_BANS $UID_APP 750
 rm -f state/bans.json       # where it was before
 folder state/mailcow 0 $UID_APP 750
 folder run $UID_APP $UID_APP 700

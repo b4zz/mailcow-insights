@@ -233,7 +233,7 @@ services:
   bans:
     <<: *python
     container_name: mailcow-insights-bans
-    user: "102:102"
+    user: "102:101"     # the app's group, so that it can read the file
     mem_limit: 32m
     cpus: 0.2
     environment:
