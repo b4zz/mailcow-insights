@@ -27,7 +27,7 @@ clicks.
 
 | The problem | What Insights does |
 |---|---|
-| Logs are short-lived and spread over many containers | Collects them in one place and keeps them for up to 400 days, searchable |
+| Logs are short-lived and spread over many containers | Collects them in one place and keeps them for as long as you choose, searchable |
 | No history, no overview | Graphs of mail, spam, sign-ins, storage and server load, from the last 24 hours to a year |
 | Only the administrator can look | Everyone signs in with their mailcow login and sees their own part, nothing else |
 | Numbers do not say what to do | Home lists what needs attention, most serious first, with a button to the place that fixes it |

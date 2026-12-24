@@ -53,6 +53,13 @@ case "${HOME_COUNTRY:-}" in
   [A-Za-z][A-Za-z]) ;;
   *) echo "Set HOME_COUNTRY in .env to a two-letter country code." >&2; exit 1 ;;
 esac
+# A whole number in .env between two limits; the default when it is not set.
+number() {
+  case "$2" in ''|*[!0-9]*|0*|?????*) ;; *) [ "$2" -lt "$3" ] || [ "$2" -gt "$4" ] || return 0 ;; esac
+  echo "Set $1 in .env to a whole number from $3 to $4." >&2; exit 1
+}
+number KEEP_DAYS "${KEEP_DAYS:-400}" 7 3650
+number KEEP_LOGS_GB "${KEEP_LOGS_GB:-10}" 1 9999
 if grep -q "^GRAFANA_ADMIN_PASSWORD=change-me" .env; then
   echo "Change GRAFANA_ADMIN_PASSWORD in .env first." >&2; exit 1
 fi

@@ -299,7 +299,7 @@
 "If so, change that mailbox's password and delete its messages from the queue.": "I så fald skal du skifte den postkasses adgangskode og slette dens mails fra køen.",
 "If you see a country or network you do not recognise, change your password and app passwords.": "Ser du et land eller netværk, du ikke kender, så skift din adgangskode og dine appadgangskoder.",
 "In order": "I orden",
-"In the last 400 days.": "De seneste 400 dage.",
+"In the last {n} days.": "De seneste {n} dage.",
 "In {audience}. A full mailbox refuses new mail, and senders get it back as undeliverable.": "I {audience}. En fuld postkasse afviser ny mail, og afsenderne får den retur som umulig at levere.",
 "Inbox": "Indbakke",
 "Incoming connections encrypted": "Indgående forbindelser, der er krypteret",
