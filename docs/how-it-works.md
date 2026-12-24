@@ -193,7 +193,7 @@ mailcow/               auth.php (php-fpm auth check), site.insights.custom (ngin
 tests/                 the tests, see Development
 docs/                  this documentation
 secrets/               insights_key (nginx <-> app), redis_pass (bans sidecar only), store_key (logs and metrics)
-state/                 bans/bans.json; mailcow/ = directory.json, quarantine.json, versions.json (readable by uid 101 only)
+state/                 bans/bans.json; mailcow/ = directory.json, quarantine.json, versions.json (readable by gid 101 only)
 data/                  victorialogs, victoriametrics, grafana, vector, collector state, insights (settings DB)
 run/                   Unix sockets (app, Grafana), mounted into mailcow's nginx
 ```

@@ -12,10 +12,10 @@ class H(http.server.BaseHTTPRequestHandler):
 
 SOCKET = "/s/rspamd.sock"
 os.chown("/s", 11333, 11333)
-os.chmod("/s", 0o750)  # nosec B103
+os.chmod("/s", 0o700)
+os.umask(0o177)
 if os.path.exists(SOCKET):
     os.unlink(SOCKET)
 server = socketserver.ThreadingUnixStreamServer(SOCKET, H)
-os.chmod(SOCKET, 0o660)  # nosec B103
 os.chown(SOCKET, 11333, 11333)
 server.serve_forever()

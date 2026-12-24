@@ -47,6 +47,15 @@ class Busy(unittest.TestCase):
             c.connect(f"{TMP}/busy")
 
 
+class Domains(unittest.TestCase):
+    def test_names(self):
+        for d in ("a.io", "one.example", "xn--dk-lka.example", "a-b.c-d.example", "a" * 63 + ".example"):
+            self.assertTrue(S.is_domain(d), d)
+        for d in ("", "a.b", "example", ".example", "one..example", "one.example.", "-a.example", "a-.example", "a.ex4mple", "a_b.example", "a.example\n",
+                  "é.example", "One.example", "a" * 64 + ".example", "a." * 126 + "com"):
+            self.assertFalse(S.is_domain(d), d)
+
+
 class Scopes(unittest.TestCase):
     def test_who(self):
         for h in ({}, head("", "admin"), head("x", ""), head("x", "root"), head("not an address", "user"), head("boss", "domainadmin"), head("boss", "domainadmin", "bad domain, \"")):
