@@ -50,7 +50,7 @@ services:
 
   victoriametrics:
     <<: *closed
-    image: victoriametrics/victoria-metrics:v1.158.0
+    image: victoriametrics/victoria-metrics:v1.159.0
     container_name: mailcow-insights-victoriametrics
     network_mode: host
     mem_limit: 512m
@@ -128,7 +128,7 @@ services:
   # that header, so it must never listen on a port; only nginx (gid 101) can open the socket.
   grafana:
     <<: *closed
-    image: grafana/grafana:13.4.0
+    image: grafana/grafana:13.4.1
     container_name: mailcow-insights-grafana
     network_mode: host
     group_add: ["101"]
